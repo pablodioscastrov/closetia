@@ -112,7 +112,7 @@ class _PantallaViajeDetalleState extends ConsumerState<PantallaViajeDetalle> {
           title: Text('${viaje.destino} · ${tiposViaje[viaje.tipo]?.$1 ?? viaje.tipo}'),
           subtitle: Text([
             '${fechaCorta(viaje.inicio)} → ${fechaCorta(viaje.fin)}',
-            '${viaje.dias} días, ${viaje.noches} noches${lavanderia}',
+            '${viaje.dias} días, ${viaje.noches} noches$lavanderia',
             if (viaje.actividades.isNotEmpty) 'Actividades: ${viaje.actividades.join(", ")}',
           ].join('\n')),
           isThreeLine: true,
