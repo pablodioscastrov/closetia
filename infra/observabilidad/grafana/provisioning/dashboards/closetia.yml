@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: ClosetIA
+    folder: ClosetIA
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

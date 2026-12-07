@@ -1,0 +1,42 @@
+# Blueprint de Render: https://render.com/docs/blueprint-spec
+databases:
+  - name: closetia-db
+    plan: free
+    databaseName: closetia
+    user: closetia
+
+services:
+  - type: web
+    name: closetia-ia
+    runtime: docker
+    rootDir: ai-service
+    plan: free
+    healthCheckPath: /salud
+
+  - type: web
+    name: closetia-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    healthCheckPath: /salud
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: closetia-db
+          property: connectionString
+      - key: JWT_SECRETO
+        generateValue: true
+      - key: AI_SERVICE_URL
+        value: https://closetia-ia.onrender.com
+      - key: ENTORNO
+        value: produccion
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: S3_BUCKET
+        value: closetia

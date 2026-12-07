@@ -1,0 +1,6 @@
+api.su-dominio.com {
+    encode gzip
+    # Las métricas son solo para Prometheus en la red interna: no se exponen a internet.
+    respond /metrics 404
+    reverse_proxy localhost:8000
+}

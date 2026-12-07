@@ -1,0 +1,23 @@
+# Alertas básicas (se ven en http://localhost:9090/alerts).
+groups:
+  - name: closetia
+    rules:
+      - alert: APICaida
+        expr: up{job="closetia-api"} == 0
+        for: 1m
+        labels: {severidad: critica}
+        annotations:
+          resumen: "La API de ClosetIA no responde"
+      - alert: MuchosErrores5xx
+        expr: sum(rate(closetia_http_peticiones_total{codigo=~"5.."}[5m])) / sum(rate(closetia_http_peticiones_total[5m])) > 0.05
+        for: 5m
+        labels: {severidad: alta}
+        annotations:
+          resumen: "Más del 5 % de las peticiones terminan en error 5xx"
+      - alert: LatenciaAlta
+        # RNF-01: consultas normales en menos de 500 ms (percentil 95)
+        expr: histogram_quantile(0.95, sum by (le) (rate(closetia_http_duracion_segundos_bucket{ruta!~".*(analizar|imagenes|recomendar|maleta).*"}[5m]))) > 0.5
+        for: 5m
+        labels: {severidad: media}
+        annotations:
+          resumen: "El percentil 95 de latencia supera 500 ms (RNF-01)"

@@ -1,0 +1,25 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+backend/media/
+backend/test_closetia.db
+ai-service/training/salidas/
+mlruns/
+ai-service/models/*.onnx
+# Flutter
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins*
+mobile/android/key.properties
+mobile/android/app/upload-keystore.jks
+mobile/android/local.properties
+# Entornos y datos de entrenamiento (pesados; se regeneran con los scripts)
+.venv/
+venv/
+ai-service/training/datos/
+ai-service/training/dataset/
+*.zip

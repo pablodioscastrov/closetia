@@ -1,0 +1,6 @@
+__pycache__
+*.pyc
+.pytest_cache
+media
+test_closetia.db
+.env

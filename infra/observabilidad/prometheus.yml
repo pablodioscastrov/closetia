@@ -1,0 +1,13 @@
+# Prometheus lee las métricas de la API cada 15 s.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alertas.yml
+
+scrape_configs:
+  - job_name: closetia-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000"]

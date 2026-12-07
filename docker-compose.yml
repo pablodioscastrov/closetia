@@ -1,0 +1,117 @@
+# ClosetIA - entorno completo
+#   cp .env.example .env      (opcional: cambie los secretos)
+#   docker compose up --build
+# API:      http://localhost:8000/docs
+# IA:       http://localhost:8001/docs
+# Fotos:    http://localhost:9001  (consola de RustFS, compatible con S3)
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-closetia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-closetia}
+      POSTGRES_DB: ${POSTGRES_DB:-closetia}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-closetia}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  # Almacenamiento de objetos compatible con S3. Se usa RustFS (Apache 2.0) porque
+  # MinIO dejó de publicar imágenes de Docker para la edición comunitaria.
+  # La API habla S3 estándar (boto3): sirve igual con AWS S3, Cloudflare R2 o MinIO.
+  s3:
+    image: rustfs/rustfs:${RUSTFS_VERSION:-latest}
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-closetia}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-closetia-secreto}
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    volumes:
+      - s3data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 9000"]
+      interval: 5s
+      retries: 20
+
+  ia:
+    build:
+      context: ./ai-service
+      args:
+        CON_EXTRAS: ${IA_CON_EXTRAS:-0}
+    environment:
+      REMBG_ACTIVADO: ${REMBG_ACTIVADO:-0}
+    ports:
+      - "8001:8001"
+
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+      ia:
+        condition: service_started
+    environment:
+      ENTORNO: ${ENTORNO:-desarrollo}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-closetia}:${POSTGRES_PASSWORD:-closetia}@db:5432/${POSTGRES_DB:-closetia}
+      JWT_SECRETO: ${JWT_SECRETO:-cambia-este-secreto-en-produccion}
+      STORAGE_BACKEND: s3
+      S3_ENDPOINT: http://s3:9000
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-closetia}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-closetia-secreto}
+      S3_BUCKET: closetia
+      AI_SERVICE_URL: http://ia:8001
+      REDIS_URL: redis://redis:6379/0
+      CLIMA_ACTIVADO: ${CLIMA_ACTIVADO:-true}
+    ports:
+      - "8000:8000"
+
+  # ---------------------------------------------------------------------------
+  # Observabilidad (opcional):  docker compose --profile observabilidad up -d
+  #   Prometheus: http://localhost:9090   Grafana: http://localhost:3000 (admin / admin)
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: ["observabilidad"]
+    volumes:
+      - ./infra/observabilidad/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/observabilidad/alertas.yml:/etc/prometheus/alertas.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on: [api]
+
+  grafana:
+    image: grafana/grafana:latest
+    profiles: ["observabilidad"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./infra/observabilidad/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observabilidad/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on: [prometheus]
+
+volumes:
+  pgdata:
+  s3data:
