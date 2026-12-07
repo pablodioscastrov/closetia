@@ -7,6 +7,8 @@ from app.main import app
 from app.recomendador.compatibilidad import Contexto, Prenda, armonia_color
 from app.recomendador.maleta import cantidades_sugeridas, recomendar_maleta
 from app.recomendador.outfits import generar_outfits
+from app.vision import clasificador
+from app.vision.clasificador import USOS_POR_CATEGORIA
 from app.vision.color import extraer_colores, nombre_color
 
 cliente = TestClient(app)
@@ -102,13 +104,27 @@ def test_cantidades_sugeridas():
 
 
 def test_api_analizar():
+    """Funciona con el modelo ONNX entrenado (si está en models/) o con la heurística."""
     r = cliente.post("/analizar", files={"archivo": ("t.jpg", _foto(forma="tenis"), "image/jpeg")})
     assert r.status_code == 200, r.text
     d = r.json()
-    assert d["categoria_sugerida"] in ("tenis", "zapato", "sandalia")
+    assert d["categoria_sugerida"] in USOS_POR_CATEGORIA
+    assert 0 < d["confianza"] <= 1
     assert d["color_principal"]["nombre"] == "rojo"
-    assert len(d["embedding"]) == 66
+    dimension = 1024 if d["metodo_clasificacion"] == "onnx" else 66
+    assert len(d["embedding"]) == dimension
     assert d["imagen_sin_fondo_png_b64"]
+
+
+def test_heuristica_de_respaldo(monkeypatch):
+    """Sin modelo entrenado el servicio sigue clasificando con la silueta (plan de contingencia)."""
+    monkeypatch.setattr(clasificador, "_modelo", None)
+    monkeypatch.setattr(clasificador, "_modelo_cargado", True)
+    img = Image.open(io.BytesIO(_foto(forma="tenis")))
+    c = clasificador.clasificar(img)
+    assert c.metodo == "heuristico"
+    assert c.categoria in ("tenis", "zapato", "sandalia")
+    assert len(clasificador.embedding(img)) == 66
 
 
 def test_api_analizar_rechaza_no_imagen():

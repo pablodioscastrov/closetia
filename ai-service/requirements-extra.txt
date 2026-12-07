@@ -1,4 +1,2 @@
 # Opcional: remoción de fondo con U²-Net (descarga el modelo ~5 MB la primera vez)
 rembg==2.0.61
-# Opcional: inferencia del clasificador entrenado (models/clasificador.onnx)
-onnxruntime==1.20.1

@@ -9,7 +9,8 @@ backend/media/
 backend/test_closetia.db
 ai-service/training/salidas/
 mlruns/
-ai-service/models/*.onnx
+mlflow.db
+ai-service/models/*.onnx.data
 # Flutter
 mobile/.dart_tool/
 mobile/build/

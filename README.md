@@ -10,7 +10,7 @@ Proyecto final de Ingeniería de Sistemas y Computación (Programación 3 / Inge
 |---|---|---|
 | App móvil | Flutter (Dart), Riverpod, Dio | `mobile/` |
 | API REST | Python, FastAPI, SQLAlchemy 2, Alembic, JWT | `backend/` |
-| Servicio de IA | Python, FastAPI, NumPy, Pillow (opcional: ONNX, rembg) | `ai-service/` |
+| Servicio de IA | Python, FastAPI, NumPy, Pillow, ONNX Runtime (opcional: rembg) | `ai-service/` |
 | Base de datos | PostgreSQL 16 | `docker-compose.yml` |
 | Imágenes | RustFS (compatible con S3; reemplaza a MinIO) | `docker-compose.yml` |
 | Caché / límite de peticiones | Redis | `docker-compose.yml` |
@@ -123,7 +123,7 @@ docker compose --profile observabilidad up -d
 |---|---|---|
 | Remoción de fondo | Método clásico (inundación desde los bordes en LAB); `rembg`/U²-Net opcional | `ai-service/app/vision/fondo.py` |
 | Color dominante y paleta | K-Means en espacio CIE LAB + nombre del color en español | `ai-service/app/vision/color.py` |
-| Clasificación | Modelo ONNX (MobileNetV3 con *transfer learning*) si existe; si no, heurística de silueta | `ai-service/app/vision/clasificador.py` |
+| Clasificación | Modelo ONNX (MobileNetV3 con *transfer learning*, 90,8 % de exactitud); respaldo: heurística de silueta | `ai-service/app/vision/clasificador.py` |
 | Entrenamiento | `training/train_classifier.py` (PyTorch, Fashion Product Images, MLflow, matriz de confusión) | `ai-service/training/` |
 | Recomendación nivel 1 | Teoría del color, ocasión/uso, clima, temporada | `ai-service/app/recomendador/compatibilidad.py` |
 | Recomendación nivel 2 | Similitud de embeddings visuales | ídem |
@@ -131,10 +131,10 @@ docker compose --profile observabilidad up -d
 | Maleta cápsula | Voraz + búsqueda local por intercambios; outfits posibles, versatilidad y huérfanas | `ai-service/app/recomendador/maleta.py` |
 | Contingencia | Si el servicio de IA cae, la API responde con un motor básico | `backend/app/services/ia_cliente.py` |
 
-**Importante:** sin un modelo entrenado, el clasificador usa una heurística de baja confianza (la app
-siempre deja corregir la categoría y guarda las correcciones en `correcciones_ia` para reentrenar).
-Para la entrega final entrene el modelo con `training/train_classifier.py` y copie
-`clasificador.onnx` en `ai-service/models/` (ver `ai-service/models/README.md`).
+**Clasificador entrenado incluido:** `ai-service/models/clasificador.onnx` (MobileNetV3-Small, 20 clases)
+logra **90,8 % de exactitud** y F1 macro de 0,86 en el conjunto de prueba, frente a 13,4 % de la heurística
+anterior. Métricas, matriz de confusión, errores frecuentes y sesgos: `docs/ia/clasificador.md`. La app
+siempre deja corregir la categoría y guarda las correcciones en `correcciones_ia` para reentrenar.
 
 ## 6. Documentación
 
@@ -144,6 +144,7 @@ Para la entrega final entrene el modelo con `training/train_classifier.py` y cop
 - `docs/trazabilidad.md` — cada requerimiento (RF/RNF) y dónde está implementado
 - `docs/despliegue.md` — despliegue en la nube, HTTPS y firma del APK
 - `docs/pruebas-carga.md` — resultados de la prueba de carga con k6
+- `docs/ia/clasificador.md` — entrenamiento y evaluación del clasificador (métricas, matriz de confusión, sesgos)
 
 ## 7. Estado frente al documento del proyecto
 

@@ -4,3 +4,5 @@ python-multipart==0.0.32
 pillow==12.3.0
 numpy==2.5.3
 pydantic==2.13.5
+# Inferencia del clasificador entrenado (models/clasificador.onnx)
+onnxruntime==1.32.0

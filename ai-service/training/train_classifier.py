@@ -34,6 +34,22 @@ from torchvision import datasets, models, transforms
 RAIZ = Path(__file__).resolve().parents[1]
 
 
+class CuadradoBlanco:
+    """Rellena con blanco hasta un cuadrado sin deformar ni recortar la prenda.
+
+    Debe coincidir con `_preprocesar` de app/vision/clasificador.py, que hace lo mismo en inferencia.
+    """
+
+    def __call__(self, img):
+        from PIL import Image
+
+        img = img.convert("RGB")
+        lado = max(img.size)
+        fondo = Image.new("RGB", (lado, lado), (255, 255, 255))
+        fondo.paste(img, ((lado - img.width) // 2, (lado - img.height) // 2))
+        return fondo
+
+
 class ConEmbedding(nn.Module):
     """Devuelve (logits, embedding) para que el servicio pueda usar ambos."""
 
@@ -58,7 +74,8 @@ def main():
 
     entrada = transforms.Compose(
         [
-            transforms.RandomResizedCrop(224, scale=(0.7, 1.0)),
+            CuadradoBlanco(),
+            transforms.RandomResizedCrop(224, scale=(0.75, 1.0), ratio=(0.9, 1.1)),
             transforms.RandomHorizontalFlip(),
             transforms.ColorJitter(0.2, 0.2, 0.1),  # aumento de datos para fotos reales
             transforms.ToTensor(),
@@ -67,8 +84,8 @@ def main():
     )
     prueba_t = transforms.Compose(
         [
-            transforms.Resize(256),
-            transforms.CenterCrop(224),
+            CuadradoBlanco(),
+            transforms.Resize((224, 224)),
             transforms.ToTensor(),
             transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
         ]
@@ -90,7 +107,10 @@ def main():
     modelo = ConEmbedding(base).to(dispositivo)
 
     opt = torch.optim.AdamW(filter(lambda p: p.requires_grad, modelo.parameters()), lr=args.lr)
-    perdida = nn.CrossEntropyLoss()
+    # Pesos inversos a la frecuencia: el dataset está desbalanceado (de ~130 a 1500 imágenes por clase).
+    conteos = torch.bincount(torch.tensor([completo.targets[i] for i in entren.indices]), minlength=len(clases))
+    pesos = (conteos.sum() / (len(clases) * conteos.clamp(min=1))).float().to(dispositivo)
+    perdida = nn.CrossEntropyLoss(weight=pesos)
     cargar = lambda ds, s: DataLoader(ds, batch_size=args.lote, shuffle=s, num_workers=2)  # noqa: E731
 
     try:
@@ -132,8 +152,14 @@ def main():
         input_names=["imagen"],
         output_names=["logits", "embedding"],
         dynamic_axes={"imagen": {0: "lote"}},
-        opset_version=17,
+        opset_version=18,  # versión nativa del exportador de PyTorch 2.x (bajarla falla)
     )
+    # Un solo archivo (sin .onnx.data aparte) para copiarlo y desplegarlo fácilmente (~6 MB).
+    import onnx
+
+    ruta_onnx = destino / "clasificador.onnx"
+    onnx.save_model(onnx.load(str(ruta_onnx)), str(ruta_onnx), save_as_external_data=False)
+    ruta_onnx.with_suffix(".onnx.data").unlink(missing_ok=True)
     (destino / "clasificador.clases.json").write_text(json.dumps(clases, ensure_ascii=False))
     print("Modelo exportado en", destino)
 

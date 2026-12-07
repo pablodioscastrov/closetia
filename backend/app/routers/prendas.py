@@ -129,6 +129,7 @@ def procesar_imagen(imagen_id: int) -> None:
                 prenda.embedding = EmbeddingPrenda(vector=r["embedding"], modelo=r.get("metodo_clasificacion", ""))
             else:
                 prenda.embedding.vector = r["embedding"]
+                prenda.embedding.modelo = r.get("metodo_clasificacion", "")
         db.commit()
 
 

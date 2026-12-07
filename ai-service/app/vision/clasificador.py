@@ -71,12 +71,16 @@ class _ModeloOnnx:  # pragma: no cover - solo cuando hay modelo entrenado
         self.clases = clases
 
     def _preprocesar(self, img: Image.Image) -> np.ndarray:
-        fondo = Image.new("RGB", img.size, (255, 255, 255))
+        """Igual que el entrenamiento (CuadradoBlanco + 224x224): fondo blanco y cuadrado sin deformar."""
         if img.mode == "RGBA":
-            fondo.paste(img, mask=img.getchannel("A"))
+            rgb = Image.new("RGB", img.size, (255, 255, 255))
+            rgb.paste(img, mask=img.getchannel("A"))
         else:
-            fondo = img.convert("RGB")
-        x = np.asarray(fondo.resize((224, 224)), dtype=np.float32) / 255.0
+            rgb = img.convert("RGB")
+        lado = max(rgb.size)
+        cuadrado = Image.new("RGB", (lado, lado), (255, 255, 255))
+        cuadrado.paste(rgb, ((lado - rgb.width) // 2, (lado - rgb.height) // 2))
+        x = np.asarray(cuadrado.resize((224, 224), Image.BILINEAR), dtype=np.float32) / 255.0
         x = (x - np.array([0.485, 0.456, 0.406])) / np.array([0.229, 0.224, 0.225])
         return x.transpose(2, 0, 1)[None].astype(np.float32)
 

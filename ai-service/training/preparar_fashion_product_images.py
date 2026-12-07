@@ -48,6 +48,12 @@ def main():
     ap.add_argument("--imagenes", required=True)
     ap.add_argument("--salida", required=True)
     ap.add_argument("--max-por-clase", type=int, default=1500)
+    ap.add_argument(
+        "--min-por-clase",
+        type=int,
+        default=60,
+        help="Clases con menos imágenes se descartan (no hay datos suficientes)",
+    )
     a = ap.parse_args()
     conteo: dict[str, int] = {}
     with open(a.csv, newline="", encoding="utf-8", errors="ignore") as f:
@@ -63,7 +69,11 @@ def main():
             shutil.copy(origen, destino / origen.name)
             conteo[clase] = conteo.get(clase, 0) + 1
     for k, v in sorted(conteo.items()):
-        print(f"{k:25s} {v}")
+        if v < a.min_por_clase:
+            shutil.rmtree(Path(a.salida) / k)
+            print(f"{k:25s} {v}  -> descartada (menos de {a.min_por_clase})")
+        else:
+            print(f"{k:25s} {v}")
 
 
 if __name__ == "__main__":
